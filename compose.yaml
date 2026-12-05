@@ -1,0 +1,74 @@
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql+psycopg://moderation:moderation@db:5432/moderation
+  SEED_DIR: /app/seed
+  POLL_INTERVAL_SECONDS: "0.5"
+  LOG_LEVEL: INFO
+
+services:
+  db:
+    image: postgres:16.9-alpine
+    environment:
+      POSTGRES_DB: moderation
+      POSTGRES_USER: moderation
+      POSTGRES_PASSWORD: moderation
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moderation -d moderation"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  init:
+    build: .
+    command:
+      - /bin/sh
+      - -ec
+      - alembic upgrade head && python -m listing_moderation.infrastructure.seed_loader
+    environment: *app-environment
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: .
+    command:
+      - uvicorn
+      - listing_moderation.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    environment: *app-environment
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+      - "${PORT:-8080}:8080"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8080/readyz', timeout=2)"
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    stop_grace_period: 10s
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: ["python", "-m", "listing_moderation.worker.main"]
+    environment: *app-environment
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    stop_grace_period: 10s
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
