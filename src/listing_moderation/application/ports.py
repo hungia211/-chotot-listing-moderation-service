@@ -1,0 +1,67 @@
+from collections.abc import Callable
+from types import TracebackType
+from typing import Protocol, Self
+from uuid import UUID
+
+from listing_moderation.domain.enums import ListingStatus
+from listing_moderation.domain.listings import (
+    IdempotencyRecord,
+    ListingInput,
+    ListingSnapshot,
+)
+
+
+class ReferenceRepository(Protocol):
+    def seller_exists(self, seller_id: str) -> bool: ...
+
+    def category_exists(self, category_id: str) -> bool: ...
+
+
+class ListingRepository(Protocol):
+    def add(self, listing_id: UUID, listing: ListingInput) -> None: ...
+
+    def get(self, listing_id: UUID) -> ListingSnapshot | None: ...
+
+    def list(
+        self,
+        *,
+        seller_id: str | None,
+        status: ListingStatus | None,
+        limit: int,
+    ) -> list[ListingSnapshot]: ...
+
+
+class IdempotencyRepository(Protocol):
+    def try_claim(
+        self, *, key: str, request_fingerprint: bytes, listing_id: UUID
+    ) -> bool: ...
+
+    def get(self, key: str) -> IdempotencyRecord | None: ...
+
+
+class ModerationJobRepository(Protocol):
+    def add(self, listing_id: UUID) -> None: ...
+
+
+class ListingUnitOfWork(Protocol):
+    references: ReferenceRepository
+    listings: ListingRepository
+    idempotency: IdempotencyRepository
+    jobs: ModerationJobRepository
+
+    def __enter__(self) -> Self: ...
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None: ...
+
+    def commit(self) -> None: ...
+
+    def rollback(self) -> None: ...
+
+
+UnitOfWorkFactory = Callable[[], ListingUnitOfWork]
+
