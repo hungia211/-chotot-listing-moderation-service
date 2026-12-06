@@ -20,3 +20,15 @@ class ListingNotFoundError(DomainError):
         self.listing_id = listing_id
         super().__init__(f"listing not found: {listing_id}")
 
+
+class StaleWorkerError(DomainError):
+    """The worker no longer owns a valid attempt and must not commit."""
+
+
+class DuplicateClaimRaceError(DomainError):
+    """A disappearing duplicate claim could not be resolved within the bound."""
+
+
+class DuplicateFingerprintCollisionError(DomainError):
+    """A hash matched different structured listing data."""
+

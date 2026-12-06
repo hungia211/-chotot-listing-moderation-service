@@ -9,6 +9,11 @@ from listing_moderation.domain.listings import (
     ListingInput,
     ListingSnapshot,
 )
+from listing_moderation.domain.moderation import (
+    JobLease,
+    ModerationDecision,
+    ModerationFacts,
+)
 
 
 class ReferenceRepository(Protocol):
@@ -64,4 +69,42 @@ class ListingUnitOfWork(Protocol):
 
 
 UnitOfWorkFactory = Callable[[], ListingUnitOfWork]
+
+
+class ModerationRepository(Protocol):
+    def claim_next(self, *, worker_id: str) -> JobLease | None: ...
+
+    def load_locked_facts(self, lease: JobLease) -> ModerationFacts: ...
+
+    def has_duplicate(self, facts: ModerationFacts) -> bool: ...
+
+    def claim_duplicate(self, facts: ModerationFacts) -> bool: ...
+
+    def apply_decision(
+        self, facts: ModerationFacts, decision: ModerationDecision
+    ) -> None: ...
+
+    def complete_job(self, lease: JobLease) -> bool: ...
+
+    def record_failure(self, lease: JobLease, error: str) -> bool: ...
+
+
+class ModerationUnitOfWork(Protocol):
+    moderation: ModerationRepository
+
+    def __enter__(self) -> Self: ...
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None: ...
+
+    def commit(self) -> None: ...
+
+    def rollback(self) -> None: ...
+
+
+ModerationUnitOfWorkFactory = Callable[[], ModerationUnitOfWork]
 

@@ -2,6 +2,8 @@ x-app-environment: &app-environment
   DATABASE_URL: postgresql+psycopg://moderation:moderation@db:5432/moderation
   SEED_DIR: /app/seed
   POLL_INTERVAL_SECONDS: "0.5"
+  WORKER_LEASE_SECONDS: "30"
+  WORKER_MAX_ATTEMPTS: "5"
   LOG_LEVEL: INFO
 
 services:
