@@ -27,6 +27,16 @@ class ListingRepository(Protocol):
 
     def get(self, listing_id: UUID) -> ListingSnapshot | None: ...
 
+    def get_for_update(self, listing_id: UUID) -> ListingSnapshot | None: ...
+
+    def apply_human_decision(
+        self,
+        listing_id: UUID,
+        *,
+        approved: bool,
+        reason: dict[str, object],
+    ) -> ListingSnapshot: ...
+
     def list(
         self,
         *,
@@ -48,11 +58,16 @@ class ModerationJobRepository(Protocol):
     def add(self, listing_id: UUID) -> None: ...
 
 
+class DuplicateClaimRepository(Protocol):
+    def release_by_owner(self, listing_id: UUID) -> None: ...
+
+
 class ListingUnitOfWork(Protocol):
     references: ReferenceRepository
     listings: ListingRepository
     idempotency: IdempotencyRepository
     jobs: ModerationJobRepository
+    duplicate_claims: DuplicateClaimRepository
 
     def __enter__(self) -> Self: ...
 

@@ -31,6 +31,8 @@ change them or the files under `seed/` without explicit user direction.
   listing is never its own duplicate.
 - A fifth failed or expired attempt becomes `failed`; there is no sixth claim.
 - Lease validity uses PostgreSQL `clock_timestamp()`.
+- Human decisions transition only from `needs_human`; approval retains the
+  duplicate claim, rejection releases it, and concurrent decisions have one winner.
 
 ## Coding conventions
 

@@ -124,7 +124,9 @@ including a claim inserted by that attempt.
 A conditional transition from `needs_human` commits the new current decision and
 status. Approval retains the existing duplicate claim; rejection deletes the
 claim in the same transaction. A concurrent loser observes that the listing is
-no longer awaiting review and returns `409`.
+no longer awaiting review and returns `409`. The listing row is locked before
+the transition, and the stored `HUMAN` reason records the moderator identifier
+and optional note.
 
 ## Concurrency control
 
@@ -199,8 +201,8 @@ resources it started.
   not depend on PostgreSQL or worker health, avoiding dependency-induced restart
   loops.
 - **`/readyz`:** returns `200` only when PostgreSQL is reachable, the expected
-  migration is applied, seed data is loaded, and the API can durably record a
-  listing and moderation work. Otherwise it returns `503`.
+  migration is applied, all seven tables exist, and required seed tables are
+  populated. Otherwise it returns `503`.
 
 Worker heartbeat is not part of API readiness: accepted work remains durable
 during a worker restart. Failed jobs and queue delay require separate operational

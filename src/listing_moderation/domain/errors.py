@@ -21,6 +21,10 @@ class ListingNotFoundError(DomainError):
         super().__init__(f"listing not found: {listing_id}")
 
 
+class HumanDecisionConflictError(DomainError):
+    """The listing is no longer awaiting human moderation."""
+
+
 class StaleWorkerError(DomainError):
     """The worker no longer owns a valid attempt and must not commit."""
 

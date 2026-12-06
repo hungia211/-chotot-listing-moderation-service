@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,7 @@ from listing_moderation.domain.listings import (
 )
 from listing_moderation.infrastructure.database.models import (
     Category,
+    DuplicateClaim,
     IdempotencyKey,
     Listing,
     ModerationJob,
@@ -70,6 +71,38 @@ class SqlAlchemyListingRepository:
         row = self._session.get(Listing, listing_id)
         return _to_snapshot(row) if row is not None else None
 
+    def get_for_update(self, listing_id: UUID) -> ListingSnapshot | None:
+        row = self._session.scalar(
+            select(Listing)
+            .where(Listing.id == listing_id)
+            .with_for_update()
+        )
+        return _to_snapshot(row) if row is not None else None
+
+    def apply_human_decision(
+        self,
+        listing_id: UUID,
+        *,
+        approved: bool,
+        reason: dict[str, object],
+    ) -> ListingSnapshot:
+        row = self._session.get(Listing, listing_id)
+        if row is None:
+            raise RuntimeError("locked listing disappeared")
+        row.status = (
+            ListingStatus.PUBLISHED.value
+            if approved
+            else ListingStatus.REJECTED.value
+        )
+        row.decision_outcome = "approved" if approved else "rejected"
+        row.decision_reasons = [reason]
+        row.decided_at = func.clock_timestamp()
+        row.version += 1
+        row.updated_at = func.clock_timestamp()
+        self._session.flush()
+        self._session.refresh(row)
+        return _to_snapshot(row)
+
     def list(
         self,
         *,
@@ -127,4 +160,16 @@ class SqlAlchemyModerationJobRepository:
 
     def add(self, listing_id: UUID) -> None:
         self._session.add(ModerationJob(listing_id=listing_id))
+
+
+class SqlAlchemyDuplicateClaimRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def release_by_owner(self, listing_id: UUID) -> None:
+        self._session.execute(
+            delete(DuplicateClaim).where(
+                DuplicateClaim.owner_listing_id == listing_id
+            )
+        )
 

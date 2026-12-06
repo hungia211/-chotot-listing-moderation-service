@@ -30,3 +30,8 @@ build/
 
 # Local configuration
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/

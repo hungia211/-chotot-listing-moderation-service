@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 from listing_moderation.application.ports import UnitOfWorkFactory
 from listing_moderation.domain.enums import ListingStatus
 from listing_moderation.domain.errors import (
+    HumanDecisionConflictError,
     IdempotencyConflictError,
     ListingNotFoundError,
     UnknownReferenceError,
@@ -88,6 +89,51 @@ class ListingService:
         if listing is None:
             raise ListingNotFoundError(listing_id)
         return listing
+
+    def decide_human(
+        self,
+        listing_id: str,
+        *,
+        decision: str,
+        moderator_id: str,
+        note: str | None,
+    ) -> ListingSnapshot:
+        try:
+            parsed_id = UUID(listing_id)
+        except ValueError as error:
+            raise ListingNotFoundError(listing_id) from error
+
+        approved = decision == "approve"
+        detail: dict[str, object] = {"moderator_id": moderator_id}
+        if note is not None:
+            detail["note"] = note
+        reason: dict[str, object] = {
+            "rule_id": "HUMAN",
+            "message": (
+                "Human moderator approved the listing."
+                if approved
+                else "Human moderator rejected the listing."
+            ),
+            "detail": detail,
+        }
+
+        with self._unit_of_work_factory() as unit_of_work:
+            listing = unit_of_work.listings.get_for_update(parsed_id)
+            if listing is None:
+                raise ListingNotFoundError(listing_id)
+            if listing.status != ListingStatus.NEEDS_HUMAN:
+                raise HumanDecisionConflictError(
+                    "listing is not awaiting human review"
+                )
+            resolved = unit_of_work.listings.apply_human_decision(
+                parsed_id,
+                approved=approved,
+                reason=reason,
+            )
+            if not approved:
+                unit_of_work.duplicate_claims.release_by_owner(parsed_id)
+            unit_of_work.commit()
+            return resolved
 
     def list(
         self,

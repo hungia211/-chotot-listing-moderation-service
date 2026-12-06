@@ -5,6 +5,7 @@ from fastapi import APIRouter, Header, Query, Response, status as http_status
 from listing_moderation.api.dependencies import ListingServiceDependency
 from listing_moderation.api.schemas import (
     ErrorResponse,
+    HumanDecisionRequest,
     ListingAccepted,
     ListingListResponse,
     ListingRequest,
@@ -63,6 +64,34 @@ def list_listings(
     listings = service.list(seller_id=seller_id, status=status, limit=limit)
     return ListingListResponse(
         items=[ListingResponse.from_snapshot(listing) for listing in listings]
+    )
+
+
+@router.post(
+    "/{id}/decision",
+    response_model=ListingResponse,
+    response_model_exclude_none=True,
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid request"},
+        404: {"model": ErrorResponse, "description": "Listing not found"},
+        409: {
+            "model": ErrorResponse,
+            "description": "Listing is not awaiting human review",
+        },
+    },
+)
+def decide_listing(
+    id: str,
+    request: HumanDecisionRequest,
+    service: ListingServiceDependency,
+) -> ListingResponse:
+    return ListingResponse.from_snapshot(
+        service.decide_human(
+            id,
+            decision=request.decision,
+            moderator_id=request.moderator_id,
+            note=request.note,
+        )
     )
 
 

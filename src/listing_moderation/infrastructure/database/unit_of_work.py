@@ -3,6 +3,7 @@ from types import TracebackType
 from sqlalchemy.orm import Session, sessionmaker
 
 from listing_moderation.infrastructure.database.repositories import (
+    SqlAlchemyDuplicateClaimRepository,
     SqlAlchemyIdempotencyRepository,
     SqlAlchemyListingRepository,
     SqlAlchemyModerationJobRepository,
@@ -25,6 +26,7 @@ class SqlAlchemyListingUnitOfWork:
         self.listings = SqlAlchemyListingRepository(self.session)
         self.idempotency = SqlAlchemyIdempotencyRepository(self.session)
         self.jobs = SqlAlchemyModerationJobRepository(self.session)
+        self.duplicate_claims = SqlAlchemyDuplicateClaimRepository(self.session)
         return self
 
     def __exit__(

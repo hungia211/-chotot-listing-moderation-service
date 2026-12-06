@@ -1,9 +1,8 @@
 # Listing Moderation Service
 
 Asynchronous listing moderation service built with FastAPI, PostgreSQL, and a
-separate Python worker. The current Sprint 3 implementation provides the
-database schema, migrations, seed loading, process startup, and health probes.
-Listing and moderation use cases are intentionally not implemented yet.
+separate durable Python worker. It supports idempotent submission, automated
+R1-R5 decisions, exact duplicate protection, and concurrent-safe human review.
 
 ## Prerequisites
 
@@ -32,6 +31,16 @@ curl http://localhost:8080/livez
 curl http://localhost:8080/readyz
 ```
 
+Swagger UI is available at `http://localhost:8080/docs`. The normative API is
+`openapi.yaml`; the main operations are:
+
+- `POST /v1/listings` with an optional `Idempotency-Key` header;
+- `GET /v1/listings` and `GET /v1/listings/{id}`;
+- `POST /v1/listings/{id}/decision` for listings in `needs_human`.
+
+New listings always start as `pending`. The worker evaluates them
+asynchronously; clients poll the detail endpoint for the result.
+
 ## Test
 
 ```sh
@@ -48,5 +57,6 @@ volume. No separately running service is required.
 - `ASSUMPTIONS.md`: resolved requirement ambiguities.
 - `ARCHITECTURE.md`: architecture, concurrency, durability, and probes.
 - `AGENTS.md`: project-specific agent configuration and coding invariants.
+- `AI-NOTES.md`: concise record of AI-assisted work and confirmation items.
 
 The original JSON files under `seed/` are loaded idempotently at startup.

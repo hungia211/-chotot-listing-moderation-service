@@ -1,9 +1,8 @@
 # Assumptions
 
-This document records the behavioral decisions made where `BRIEF.md` and
-`openapi.yaml` are incomplete or contradictory. Storage, worker retry, and the
-concrete concurrency-control mechanisms will be finalized during Sprint 2
-(System Design); the invariants stated here are requirements for that design.
+This document records the implemented behavioral decisions where `BRIEF.md`
+and `openapi.yaml` are incomplete or contradictory. Concrete storage, retry,
+and concurrency mechanisms are documented in `ARCHITECTURE.md`.
 
 ## A1 — Asynchronous submission for trusted sellers
 

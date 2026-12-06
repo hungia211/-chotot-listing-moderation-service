@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -23,6 +24,14 @@ class ListingRequest(BaseModel):
 class ListingAccepted(BaseModel):
     id: str
     status: ListingStatus
+
+
+class HumanDecisionRequest(BaseModel):
+    decision: Literal["approve", "reject"]
+    moderator_id: str
+    note: str | None = None
+
+    model_config = ConfigDict(extra="ignore")
 
 
 class ReasonResponse(BaseModel):

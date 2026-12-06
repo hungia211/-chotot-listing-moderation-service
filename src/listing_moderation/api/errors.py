@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from listing_moderation.domain.errors import (
+    HumanDecisionConflictError,
     IdempotencyConflictError,
     ListingNotFoundError,
     UnknownReferenceError,
@@ -52,4 +53,14 @@ def install_error_handlers(app: FastAPI) -> None:
         _request: Request, _exception: ListingNotFoundError
     ) -> JSONResponse:
         return _error(404, "listing_not_found", "Listing does not exist")
+
+    @app.exception_handler(HumanDecisionConflictError)
+    async def human_decision_conflict_handler(
+        _request: Request, _exception: HumanDecisionConflictError
+    ) -> JSONResponse:
+        return _error(
+            409,
+            "listing_not_awaiting_human",
+            "Listing is not awaiting human review",
+        )
 
